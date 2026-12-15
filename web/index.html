@@ -5,21 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chess.Santos</title>
   <link rel="stylesheet" href="/style.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230b0f0b'/><text x='3' y='13' font-family='monospace' font-size='13' fill='%2333ff66'>K</text></svg>">
+  <link rel="icon" href="/pecas/wN.svg">
 </head>
 <body>
-  <div class="crt"></div>
-
   <header>
-<pre class="banner">+================================================+
-|   C H E S S . S A N T O S                      |
-|   xadrez em ascii  ::  analise com stockfish   |
-+================================================+</pre>
+<div class="marca-topo"><img src="/pecas/wN.svg" alt=""><span>Chess<b>.Santos</b></span></div>
     <nav>
-      <button class="tab ativo" data-aba="jogar">[1] jogar</button>
-      <button class="tab" data-aba="analisar">[2] analisar</button>
-      <button class="tab" data-aba="online">[3] online</button>
-      <button class="tab" data-aba="sobre">[4] sobre</button>
+      <button class="tab ativo" data-aba="jogar"><span class="tecla">1</span> jogar</button>
+      <button class="tab" data-aba="analisar"><span class="tecla">2</span> analisar</button>
+      <button class="tab" data-aba="online"><span class="tecla">3</span> online</button>
+      <button class="tab" data-aba="sobre"><span class="tecla">4</span> sobre</button>
     </nav>
     <div id="barra-rede" class="barra-rede"></div>
     <div id="aviso-rede" class="aviso-rede"></div>
@@ -27,15 +22,18 @@
 
   <main>
     <section class="col-tabuleiro">
-      <pre id="tabuleiro" class="tabuleiro" aria-label="Tabuleiro"></pre>
-      <pre id="barra" class="barra"></pre>
+      <div class="area-tabuleiro">
+        <div id="aval" class="aval" hidden><div id="aval-brancas" class="aval-brancas"></div><span id="aval-txt"></span></div>
+        <div id="tabuleiro" class="tabuleiro" aria-label="Tabuleiro"></div>
+      </div>
+      <div id="barra" class="barra"></div>
       <div id="status" class="status"></div>
       <div id="promocao" class="promocao" hidden>
         promover para:
-        <button data-p="q">[Q] dama</button>
-        <button data-p="r">[R] torre</button>
-        <button data-p="b">[B] bispo</button>
-        <button data-p="n">[N] cavalo</button>
+        <button data-p="q"><img src="/pecas/wQ.svg" alt="">dama</button>
+        <button data-p="r"><img src="/pecas/wR.svg" alt="">torre</button>
+        <button data-p="b"><img src="/pecas/wB.svg" alt="">bispo</button>
+        <button data-p="n"><img src="/pecas/wN.svg" alt="">cavalo</button>
       </div>
       <form id="prompt" class="prompt" autocomplete="off">
         <label for="entrada">&gt;</label>
@@ -46,17 +44,17 @@
     <!-- =========================== JOGAR =========================== -->
     <section class="painel" id="aba-jogar">
       <div class="caixa" id="caixa-online-jogo" hidden>
-        <div class="titulo">-- partida online --</div>
+        <div class="titulo">partida online</div>
         <pre id="online-info" class="texto"></pre>
         <div class="acoes">
-          <button id="btn-empate">[ oferecer empate ]</button>
-          <button id="btn-abandonar">[ abandonar ]</button>
-          <button id="btn-fechar" class="destaque">[ voltar ao jogo local ]</button>
+          <button id="btn-empate">oferecer empate</button>
+          <button id="btn-abandonar">abandonar</button>
+          <button id="btn-fechar" class="destaque">voltar ao jogo local</button>
         </div>
       </div>
 
       <div class="caixa" id="caixa-nova">
-        <div class="titulo">-- nova partida --</div>
+        <div class="titulo">nova partida</div>
         <div class="linha">
           <span class="rotulo">adversario</span>
           <span class="opcoes" data-grupo="oponente">
@@ -66,9 +64,9 @@
         </div>
         <div class="linha" id="linha-nivel">
           <span class="rotulo">nivel</span>
-          <button id="nivel-menos">[-]</button>
+          <button id="nivel-menos" class="mini">&minus;</button>
           <span id="nivel-barra" class="medidor"></span>
-          <button id="nivel-mais">[+]</button>
+          <button id="nivel-mais" class="mini">+</button>
         </div>
         <div class="linha" id="linha-cor">
           <span class="rotulo">suas pecas</span>
@@ -79,18 +77,18 @@
           </span>
         </div>
         <div class="acoes">
-          <button id="btn-nova" class="destaque">[ nova partida ]</button>
+          <button id="btn-nova" class="destaque">nova partida</button>
         </div>
       </div>
 
       <div class="caixa">
-        <div class="titulo">-- lances --</div>
+        <div class="titulo">lances</div>
         <pre id="lista-jogo" class="lista"></pre>
         <div class="acoes">
-          <button id="btn-desfazer">[ desfazer ]</button>
-          <button id="btn-girar">[ girar ]</button>
-          <button id="btn-pgn">[ copiar pgn ]</button>
-          <button id="btn-analisar-jogo" class="destaque">[ analisar esta partida ]</button>
+          <button id="btn-desfazer">desfazer</button>
+          <button id="btn-girar">girar</button>
+          <button id="btn-pgn">copiar pgn</button>
+          <button id="btn-analisar-jogo" class="destaque">analisar esta partida</button>
         </div>
       </div>
     </section>
@@ -98,7 +96,7 @@
     <!-- =========================== ANALISAR =========================== -->
     <section class="painel" id="aba-analisar" hidden>
       <div class="caixa" id="caixa-pgn">
-        <div class="titulo">-- cole o pgn da partida --</div>
+        <div class="titulo">cole o pgn da partida</div>
         <textarea id="pgn" rows="7" spellcheck="false" placeholder='[White "Eu"]
 [Black "Primo"]
 
@@ -112,36 +110,36 @@
           </span>
         </div>
         <div class="acoes">
-          <button id="btn-analisar" class="destaque">[ analisar ]</button>
-          <button id="btn-pgn-arquivo">[ abrir arquivo .pgn ]</button>
+          <button id="btn-analisar" class="destaque">analisar</button>
+          <button id="btn-pgn-arquivo">abrir arquivo .pgn</button>
           <input type="file" id="arquivo" accept=".pgn,.txt" hidden>
         </div>
-        <pre id="progresso" class="progresso" hidden></pre>
+        <div id="progresso" class="progresso" hidden></div>
       </div>
 
       <div id="resultado" hidden>
         <div class="caixa">
-          <div class="titulo">-- resumo --</div>
+          <div class="titulo">resumo</div>
           <pre id="resumo" class="resumo"></pre>
         </div>
         <div class="caixa">
-          <div class="titulo">-- avaliacao (clique para ir ao lance) --</div>
-          <pre id="grafico" class="grafico"></pre>
+          <div class="titulo">avaliacao (clique para ir ao lance)</div>
+          <div id="grafico" class="grafico"></div>
         </div>
         <div class="caixa">
-          <div class="titulo">-- lance --</div>
+          <div class="titulo">lance</div>
           <pre id="detalhe" class="detalhe"></pre>
           <div class="acoes nav">
-            <button data-nav="inicio">[ |&lt; ]</button>
-            <button data-nav="voltar">[ &lt; ]</button>
-            <button data-nav="avancar">[ &gt; ]</button>
-            <button data-nav="fim">[ &gt;| ]</button>
-            <button id="btn-girar-an">[ girar ]</button>
-            <button id="btn-melhor" class="sel">[ mostrar melhor ]</button>
+            <button data-nav="inicio">|&lt;</button>
+            <button data-nav="voltar">&lt;</button>
+            <button data-nav="avancar">&gt;</button>
+            <button data-nav="fim">&gt;|</button>
+            <button id="btn-girar-an">girar</button>
+            <button id="btn-melhor" class="sel">mostrar melhor</button>
           </div>
         </div>
         <div class="caixa">
-          <div class="titulo">-- lances --</div>
+          <div class="titulo">lances</div>
           <div id="lista-analise" class="lista lista-analise"></div>
         </div>
       </div>
@@ -150,38 +148,38 @@
     <!-- =========================== ONLINE =========================== -->
     <section class="painel" id="aba-online" hidden>
       <div class="caixa">
-        <div class="titulo">-- conexao --</div>
+        <div class="titulo">conexao</div>
         <pre id="checklist" class="texto"></pre>
         <div class="acoes">
-          <button id="btn-conectar" class="destaque">[ conectar automaticamente ]</button>
-          <button id="btn-desconectar">[ desconectar ]</button>
-          <button id="btn-baixar-sf">[ baixar stockfish ]</button>
+          <button id="btn-conectar" class="destaque">conectar automaticamente</button>
+          <button id="btn-desconectar">desconectar</button>
+          <button id="btn-baixar-sf">baixar stockfish</button>
         </div>
         <div class="acoes"><button id="btn-auto"></button></div>
       </div>
 
       <div class="caixa">
-        <div class="titulo">-- voce --</div>
+        <div class="titulo">voce</div>
         <form id="form-nome" class="linha">
           <label class="rotulo" for="nome">seu nome</label>
           <input id="nome" maxlength="20" class="input-curto" autocomplete="off">
-          <button>[ salvar ]</button>
+          <button>salvar</button>
         </form>
         <div class="linha"><button id="btn-disponivel" class="grande"></button></div>
         <div class="linha"><span class="rotulo">seu codigo</span></div>
         <pre id="meu-codigo" class="codigo"></pre>
-        <div class="acoes"><button id="btn-copiar-codigo" class="destaque">[ copiar codigo ]</button></div>
+        <div class="acoes"><button id="btn-copiar-codigo" class="destaque">copiar codigo</button></div>
         <pre class="dica">mande este codigo para o seu primo (whatsapp, etc).
 so um de voces precisa adicionar o outro.
 nao poste o codigo em publico: ele e a sua chave.</pre>
       </div>
 
       <div class="caixa">
-        <div class="titulo">-- amigos --</div>
+        <div class="titulo">amigos</div>
         <form id="form-amigo" class="prompt">
           <label for="codigo-amigo">codigo&gt;</label>
           <input id="codigo-amigo" placeholder="cole aqui o codigo do amigo (CS1-...)" autocomplete="off" spellcheck="false">
-          <button>[ adicionar ]</button>
+          <button>adicionar</button>
         </form>
         <div class="linha">
           <span class="rotulo">convidar de</span>
@@ -198,21 +196,17 @@ nao poste o codigo em publico: ele e a sua chave.</pre>
     <!-- =========================== SOBRE =========================== -->
     <section class="painel" id="aba-sobre" hidden>
       <div class="caixa">
-        <div class="titulo">-- sobre --</div>
+        <div class="titulo">sobre</div>
 <pre class="texto">Chess.Santos e um projeto livre (licenca MIT).
 Toda a analise roda no PC de quem hospeda o site,
 com o Stockfish. Sem conta, sem anuncio, sem custo.
 
-PECAS
-  K = rei     Q = dama    R = torre
-  B = bispo   N = cavalo  P = peao
-  MAIUSCULAS = brancas    minusculas = pretas
-
 TABULEIRO
-  [K]   peca selecionada
-   *    casa para onde ela pode ir
-  (p)   captura possivel
-  :p:   casa escura
+  clique numa peca e depois na casa de destino.
+  bolinha   casa para onde a peca pode ir
+  anel      captura possivel
+  amarelo   ultimo lance
+  azul      melhor lance (na analise)
 
 CLASSIFICACAO DOS LANCES
   []  forcado      unico lance legal
@@ -242,9 +236,7 @@ ATALHOS
 
   <div id="tela-senha" class="tela-senha" hidden>
     <form id="form-senha" class="caixa">
-<pre>+----------------------------------+
-|  este servidor pede uma senha    |
-+----------------------------------+</pre>
+<div class="titulo">este servidor pede uma senha</div>
       <div class="prompt"><label for="senha">senha&gt;</label><input id="senha" type="password" autocomplete="current-password"></div>
       <div id="erro-senha" class="erro"></div>
     </form>

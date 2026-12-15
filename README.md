@@ -1,13 +1,6 @@
 # Chess.Santos
 
-```
-+================================================+
-|   C H E S S . S A N T O S                      |
-|   xadrez em ascii  ::  analise com stockfish   |
-+================================================+
-```
-
-Xadrez com visual de terminal, **analisador de partidas gratuito** e **partidas online entre amigos**.
+Xadrez com tabuleiro clássico verde e creme, **analisador de partidas gratuito** e **partidas online entre amigos**.
 Tudo roda no seu próprio PC com o [Stockfish](https://stockfishchess.org/), o motor de xadrez
 open source mais forte do mundo. Sem conta, sem anúncio, sem assinatura.
 
@@ -20,18 +13,9 @@ open source mais forte do mundo. Sem conta, sem anúncio, sem assinatura.
   - precisão de cada jogador (%) e perda média em centipawns
   - classificação de cada lance: `**` melhor, `!` excelente, `ok` bom, `?!` imprecisão, `?` erro, `??` capivarada
   - o melhor lance em cada posição e a linha que o Stockfish recomenda
-  - gráfico de avaliação em ASCII, onde é possível clicar para ir a qualquer lance
+  - barra de avaliação ao lado do tabuleiro e gráfico da partida, onde é possível clicar para ir a qualquer lance
 - **[3] online**: conexão automática, código de amigo, quem está online, botão
   **disponível para jogo** e **convites**.
-
-```
-     a   b   c   d   e   f   g   h
-   +---+---+---+---+---+---+---+---+
- 8 | r |:n:| b |:q:| k |:b:| n |:r:| 8
-   +---+---+---+---+---+---+---+---+
- 7 |:p:| p |:p:| p |:p:| p |:p:| p | 7
-   ...
-```
 
 ## Instalação (cada pessoa no seu PC)
 
@@ -49,12 +33,12 @@ Stockfish oficial (e, quando você conectar, o `cloudflared`) para a pasta `bin/
 ## Jogando online com um amigo
 
 1. Os dois abrem o Chess.Santos e vão na aba **[3] online**. A conexão é feita sozinha:
-   a lista de checagem mostra `[ok]` em cada etapa.
+   a lista de checagem mostra uma bolinha verde em cada etapa.
 2. Um de vocês clica em **copiar código** e manda o código para o outro (por WhatsApp, por exemplo).
 3. O outro cola o código em **amigos** e clica em **adicionar**. Pronto: os dois passam a se ver
-   (`* Primo  online, disponivel`). **Só um precisa adicionar o outro.**
+   (com uma bolinha verde ao lado do nome de quem está online). **Só um precisa adicionar o outro.**
 4. Clique em **convidar**. O convite aparece piscando no topo da tela do amigo, com **aceitar** ou **recusar**.
-5. Quem não quiser ser convidado desmarca **[x] disponível para jogo** (no topo de qualquer aba).
+5. Quem não quiser ser convidado desmarca **disponível para jogo** (no topo de qualquer aba).
 
 Durante a partida dá para oferecer empate ou abandonar. No fim, use **analisar esta partida**.
 Se alguém fechar o programa no meio da partida, ela continua de onde parou quando reabrir.
@@ -136,6 +120,7 @@ server/rede.py       túnel, código de amigo, presença, convites, partidas onl
 server/baixar.py     download do Stockfish e do cloudflared (Linux, Windows, macOS)
 server/config.py     configuração e caminhos
 web/                 interface (HTML + CSS + JS puro, sem dependências)
+web/pecas/           peças do tabuleiro em SVG
 iniciar.sh / .bat    iniciam o programa
 ```
 
@@ -143,3 +128,7 @@ iniciar.sh / .bat    iniciam o programa
 
 MIT. Use, modifique e distribua à vontade. O Stockfish (GPLv3) e o cloudflared (Apache 2.0)
 são baixados dos sites oficiais na primeira execução e não fazem parte deste repositório.
+
+As peças em `web/pecas/` são o conjunto "cburnett", de Colin M.L. Burnett
+([Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces)),
+distribuídas sob GPLv2+, BSD ou GFDL, à escolha de quem usa.

@@ -70,38 +70,30 @@ function parseFen(fen) {
   return pos;
 }
 
+const imgPeca = (p) => `/pecas/${p === p.toUpperCase() ? 'w' : 'b'}${p.toUpperCase()}.svg`;
+
 function desenharTabuleiro({ fen, girado = false, sel = null, alvos = new Set(), ultimo = [], melhor = [], xeque = null }) {
   const pos = parseFen(fen);
   const files = girado ? [...FILES].reverse() : [...FILES];
   const ranks = girado ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1];
-  const sep = '   +' + '---+'.repeat(8) + '\n';
-  const coords = `<span class="coord">     ${files.join('   ')}</span>\n`;
-  const marca = (c) => `<span class="marca">${c}</span>`;
-
-  let out = coords + sep;
-  for (const r of ranks) {
-    out += `<span class="coord"> ${r} </span>|`;
-    for (const f of files) {
+  let out = '';
+  ranks.forEach((r, i) => {
+    files.forEach((f, j) => {
       const sq = f + r;
-      const escura = (FILES.indexOf(f) + r) % 2 === 1;
       const p = pos[sq];
-      const pad = escura ? ':' : ' ';
-      let l = pad, d = pad;
-      let m = p ? `<span class="${p === p.toUpperCase() ? 'pb' : 'pp'}">${p}</span>` : pad;
-      const cls = ['sq'];
-      if (sq === sel) { l = marca('['); d = marca(']'); }
-      else if (alvos.has(sq)) {
-        if (p) { l = marca('('); d = marca(')'); } else m = marca('*');
-        cls.push('alvo');
-      }
+      const cls = ['sq', (FILES.indexOf(f) + r) % 2 === 1 ? 'escura' : 'clara'];
+      if (sq === sel) cls.push('sel');
+      if (alvos.has(sq)) cls.push(p ? 'captura' : 'alvo');
       if (ultimo.includes(sq)) cls.push('ultimo');
       if (melhor.includes(sq)) cls.push('melhor');
       if (xeque === sq) cls.push('xeque');
-      out += `<span class="${cls.join(' ')}" data-sq="${sq}">${l}${m}${d}</span>|`;
-    }
-    out += `<span class="coord"> ${r}</span>\n` + sep;
-  }
-  out += coords;
+      let h = '';
+      if (j === 0) h += `<span class="coord cr">${r}</span>`;
+      if (i === 7) h += `<span class="coord cf">${f}</span>`;
+      if (p) h += `<img class="peca" src="${imgPeca(p)}" alt="${p}" draggable="false">`;
+      out += `<div class="${cls.join(' ')}" data-sq="${sq}">${h}</div>`;
+    });
+  });
   $('#tabuleiro').innerHTML = out;
 }
 
@@ -139,10 +131,27 @@ function fmtEval(e) {
   return (e.cp >= 0 ? '+' : '') + (e.cp / 100).toFixed(2);
 }
 
-function barraAvaliacao(e) {
-  const W = 26;
-  const n = Math.round((winPercent(e.cp) / 100) * W);
-  return `brancas [<span class="b">${'#'.repeat(n)}</span><span class="p">${'.'.repeat(W - n)}</span>] pretas  ${fmtEval(e)}`;
+/* Barra de avaliacao vertical ao lado do tabuleiro (so na analise). */
+function barraAvaliacao(e, girado) {
+  const el = $('#aval');
+  if (!e) { el.hidden = true; return; }
+  el.hidden = false;
+  el.classList.toggle('girado', girado);
+  const pct = e.mate === 0 ? (e.cp > 0 ? 100 : 0) : winPercent(e.cp);
+  $('#aval-brancas').style.height = `${pct}%`;
+  const txt = $('#aval-txt');
+  txt.textContent = fmtEval(e).replace(/^\+/, '');
+  txt.className = pct >= 50 ? 'lado-brancas' : 'lado-pretas';
+}
+
+const fileiraPecas = (s) => [...s].map((p) => `<img src="${imgPeca(p)}" alt="${p}">`).join('');
+
+function barraCapturadas(fen) {
+  const c = capturadas(fen);
+  const vant = (n) => (n > 0 ? `<span class="vantagem">+${n}</span>` : '');
+  $('#barra').innerHTML =
+    `<div class="cap"><span class="cap-rotulo">brancas</span><span class="cap-pecas">${fileiraPecas(c.brancas)}</span>${vant(c.saldo)}</div>` +
+    `<div class="cap"><span class="cap-rotulo">pretas</span><span class="cap-pecas">${fileiraPecas(c.pretas)}</span>${vant(-c.saldo)}</div>`;
 }
 
 /* ============================================================== JOGAR */
@@ -311,7 +320,7 @@ function pgnDoJogo() {
   return pgn.replace('[White "?"]', `[White "${w.replace(/"/g, '')}"]`).replace('[Black "?"]', `[Black "${b.replace(/"/g, '')}"]`);
 }
 
-const SPIN = ['|', '/', '-', '\\'];
+const SPIN = ['', '.', '..', '...'];
 let spinI = 0;
 setInterval(() => {
   if (jogo.pensando && J() === jogo && aba !== 'analisar') { spinI++; renderStatus(); }
@@ -328,7 +337,7 @@ function renderStatus() {
     s.innerHTML = `<span class="fim">fim de jogo: ${esc(fim.resultado)} (${esc(fim.motivo)})</span>`;
     return;
   }
-  if (g.pensando) { s.textContent = `stockfish pensando ${SPIN[spinI % 4]}`; return; }
+  if (g.pensando) { s.textContent = `stockfish pensando${SPIN[spinI % 4]}`; return; }
   let t = `vez das ${est.vez}`;
   if (g === jogoOnline) t += minhaVez() ? ' (sua vez)' : ` (vez de ${esc(g.partida.oponente_nome)})`;
   else if (jogo.oponente === 'stockfish') t += minhaVez() ? ' (sua vez)' : '';
@@ -355,10 +364,8 @@ function renderJogo() {
     xeque: est && est.xeque,
   });
 
-  const c = capturadas(fen);
-  const saldo = c.saldo ? ` (${c.saldo > 0 ? '+' : ''}${c.saldo})` : '';
-  $('#barra').innerHTML = `brancas pegaram: <span class="p">${c.brancas || '-'}</span>\n` +
-    `pretas  pegaram: <span class="b">${c.pretas || '-'}</span>${saldo}`;
+  barraCapturadas(fen);
+  barraAvaliacao(null);
   renderStatus();
 
   // lista de lances
@@ -386,14 +393,13 @@ function renderJogo() {
     if (p.empate_dele && !fim) info += `<span class="alerta-txt">${esc(p.oponente_nome)} ofereceu empate!</span>\n`;
     if (p.empate && !fim) info += `<span class="dim">voce ofereceu empate</span>\n`;
     $('#online-info').innerHTML = info;
-    $('#btn-empate').textContent = p.empate ? '[ retirar oferta de empate ]'
-      : p.empate_dele ? '[ aceitar empate ]' : '[ oferecer empate ]';
+    $('#btn-empate').textContent = p.empate ? 'retirar oferta de empate'
+      : p.empate_dele ? 'aceitar empate' : 'oferecer empate';
     $('#btn-empate').hidden = !!fim;
     $('#btn-abandonar').hidden = !!fim;
     $('#btn-fechar').hidden = !fim;
   } else {
-    const W = 20;
-    $('#nivel-barra').textContent = `[${'#'.repeat(jogo.nivel)}${'.'.repeat(W - jogo.nivel)}] ${String(jogo.nivel).padStart(2)}/20`;
+    $('#nivel-barra').innerHTML = `<span class="medidor-trilho"><span style="width:${jogo.nivel * 5}%"></span></span> ${jogo.nivel}/20`;
     $('#linha-nivel').style.display = jogo.oponente === 'stockfish' ? '' : 'none';
     $('#linha-cor').style.display = jogo.oponente === 'stockfish' ? '' : 'none';
     marcarOpcao('oponente', jogo.oponente);
@@ -566,24 +572,24 @@ function haQuanto(ts) {
 
 function renderBarraRede() {
   const t = rede.tunel;
-  const icone = { ativo: '<span class="ok-txt">[*] online</span>', iniciando: '<span class="destaque-txt">[~] conectando</span>',
-    baixando: '<span class="destaque-txt">[~] baixando</span>', erro: '<span class="alerta-txt">[!] erro</span>',
-    desligado: '<span class="dim">[ ] offline</span>' }[t.estado] || t.estado;
+  const icone = { ativo: '<span class="ponto ok"></span>online', iniciando: '<span class="ponto aguarda"></span>conectando',
+    baixando: '<span class="ponto aguarda"></span>baixando', erro: '<span class="ponto alerta"></span>erro',
+    desligado: '<span class="ponto"></span>offline' }[t.estado] || t.estado;
   const on = rede.amigos.filter((a) => a.online);
   let h = `<button class="link" data-ir="online">${icone}</button>`;
-  h += ` <button id="btn-disp-barra" class="${rede.eu.disponivel ? 'sel' : ''}">[${rede.eu.disponivel ? 'x' : ' '}] disponivel para jogo</button>`;
-  h += ' <span class="dim">|</span> ';
+  h += ` <button id="btn-disp-barra" class="${rede.eu.disponivel ? 'sel' : ''}">${rede.eu.disponivel ? '&#10003; ' : ''}disponivel para jogo</button>`;
+  h += ' <span class="sep"></span> ';
   h += on.length
-    ? on.map((a) => `<span class="ok-txt">*</span> ${esc(a.nome)}${a.em_partida ? ' <span class="dim">(jogando)</span>' : a.disponivel ? '' : ' <span class="dim">(ocupado)</span>'}`).join('  ')
+    ? on.map((a) => `<span class="ponto ok"></span>${esc(a.nome)}${a.em_partida ? ' <span class="dim">(jogando)</span>' : a.disponivel ? '' : ' <span class="dim">(ocupado)</span>'}`).join('  ')
     : '<span class="dim">nenhum amigo online</span>';
   for (const c of rede.recebidos) {
-    h += `<div class="convite-barra">!! <b>${esc(c.nome)}</b> te convidou (voce de ${c.cor === 'brancas' ? 'pretas' : 'brancas'}) ` +
-      `<button class="destaque" data-responder="${c.de}" data-aceitar="1">[ aceitar ]</button>` +
-      `<button data-responder="${c.de}" data-aceitar="0">[ recusar ]</button></div>`;
+    h += `<div class="convite-barra"><b>${esc(c.nome)}</b> te convidou (voce de ${c.cor === 'brancas' ? 'pretas' : 'brancas'}) ` +
+      `<button class="destaque" data-responder="${c.de}" data-aceitar="1">aceitar</button>` +
+      `<button data-responder="${c.de}" data-aceitar="0">recusar</button></div>`;
   }
   if (rede.convite) {
     h += `<div class="dim">convite enviado para ${esc(rede.convite.nome)}, aguardando ${SPIN[Math.floor(Date.now() / 400) % 4]} ` +
-      '<button data-cancelar-convite>[ cancelar ]</button></div>';
+      '<button data-cancelar-convite>cancelar</button></div>';
   }
   $('#barra-rede').innerHTML = h;
 }
@@ -598,7 +604,7 @@ $('#barra-rede').addEventListener('click', (e) => {
 });
 
 function linhaCheck(ok, nome, detalhe, carregando = false) {
-  const m = ok ? '<span class="ok-txt">[ok]</span>' : carregando ? '<span class="destaque-txt">[..]</span>' : '<span class="alerta-txt">[  ]</span>';
+  const m = ok ? '<span class="ponto ok"></span>' : carregando ? '<span class="ponto aguarda"></span>' : '<span class="ponto alerta"></span>';
   return `${m} ${nome.padEnd(14)} ${detalhe}\n`;
 }
 
@@ -622,10 +628,10 @@ function renderOnline() {
   $('#btn-desconectar').hidden = !ligado;
   $('#btn-baixar-sf').hidden = r.stockfish || !!pct('stockfish');
   const auto = $('#btn-auto');
-  auto.textContent = `[${r.eu.auto_conectar ? 'x' : ' '}] conectar sozinho ao abrir o programa`;
+  auto.textContent = `${r.eu.auto_conectar ? '\u2713 ' : ''}conectar sozinho ao abrir o programa`;
   auto.classList.toggle('sel', r.eu.auto_conectar);
   const disp = $('#btn-disponivel');
-  disp.textContent = `[${r.eu.disponivel ? 'x' : ' '}] disponivel para jogo`;
+  disp.textContent = `${r.eu.disponivel ? '\u2713 ' : ''}disponivel para jogo`;
   disp.classList.toggle('sel', r.eu.disponivel);
 
   if (document.activeElement !== $('#nome')) $('#nome').value = r.eu.nome;
@@ -641,8 +647,8 @@ function renderOnline() {
     const pode = a.online && a.disponivel && !r.convite && !(r.partida && !r.partida.fim);
     h += `<div class="amigo"><span class="${a.online ? 'ok-txt' : 'dim'}">${a.online ? '*' : 'o'}</span> ` +
       `<span class="amigo-nome">${esc(a.nome)}</span> ${st} ` +
-      `<span class="amigo-acoes"><button class="destaque" data-convidar="${a.id}" ${pode ? '' : 'disabled'}>[ convidar ]</button>` +
-      `<button data-remover="${a.id}" title="remover">[ x ]</button></span></div>`;
+      `<span class="amigo-acoes"><button class="destaque" data-convidar="${a.id}" ${pode ? '' : 'disabled'}>convidar</button>` +
+      `<button data-remover="${a.id}" title="remover">x</button></span></div>`;
   }
   $('#lista-amigos').innerHTML = h || '<span class="dim">nenhum amigo ainda. cole o codigo do seu primo acima,\nou mande o seu codigo para ele.</span>';
   marcarOpcao('cor-convite', corConvite);
@@ -724,12 +730,11 @@ async function acompanhar(id) {
     }
     if (j.status === 'erro') throw new Error(j.erro || 'falha na analise');
     if (j.status === 'na_fila') {
-      prog.textContent = `na fila... ${j.fila} analise(s) na frente ${SPIN[i % 4]}`;
+      prog.textContent = `na fila: ${j.fila} analise(s) na frente${SPIN[i % 4]}`;
     } else {
-      const W = 30;
-      const n = Math.round((j.feito / j.total) * W);
       const pct = Math.round((j.feito / j.total) * 100);
-      prog.textContent = `stockfish analisando ${SPIN[i % 4]}\n[${'#'.repeat(n)}${'.'.repeat(W - n)}] ${pct}%  (${j.feito}/${j.total} posicoes)`;
+      prog.innerHTML = `stockfish analisando${SPIN[i % 4]}<span class="medidor-trilho largo"><span style="width:${pct}%"></span></span>` +
+        `${pct}% <span class="dim">(${j.feito}/${j.total} posicoes)</span>`;
     }
     await new Promise((r) => setTimeout(r, 600));
   }
@@ -770,42 +775,26 @@ function renderResumo() {
 function renderGrafico() {
   const evals = an.res.evals;
   const N = evals.length;
-  const cols = 64;
-  const H = 5;
-  const idx = (c) => (N === 1 ? 0 : Math.round((c * (N - 1)) / (cols - 1)));
-  const alturas = [];
-  for (let c = 0; c < cols; c++) {
-    const v = (winPercent(evals[idx(c)].cp) - 50) / 50;
-    alturas.push(Math.round(v * H));
-  }
-  // colunas que correspondem ao lance atual (ou a mais proxima dele)
-  let atuais = new Set();
-  for (let c = 0; c < cols; c++) if (idx(c) === an.ply) atuais.add(c);
-  if (!atuais.size) {
-    let perto = 0;
-    for (let c = 0; c < cols; c++) if (Math.abs(idx(c) - an.ply) < Math.abs(idx(perto) - an.ply)) perto = c;
-    atuais = new Set([perto]);
-  }
-  let out = '';
-  for (let row = H; row >= -H; row--) {
-    out += row === H ? 'B ' : row === -H ? 'P ' : '  ';
-    for (let c = 0; c < cols; c++) {
-      const h = alturas[c];
-      let ch = ' ', cls = '';
-      if (row === 0) { ch = h > 0 ? '#' : h < 0 ? '#' : '-'; cls = h > 0 ? 'gb' : h < 0 ? 'gp' : 'meio'; }
-      else if (row > 0 && h >= row) { ch = '#'; cls = 'gb'; }
-      else if (row < 0 && h <= row) { ch = '#'; cls = 'gp'; }
-      if (atuais.has(c)) cls += ' gx';
-      out += `<span data-p="${idx(c)}" class="${cls}">${ch}</span>`;
-    }
-    out += '\n';
-  }
-  $('#grafico').innerHTML = out;
+  const W = 600, H = 120;
+  const x = (i) => (N === 1 ? W / 2 : (i * W) / (N - 1));
+  const y = (e) => H - (winPercent(e.cp) / 100) * H;
+  let area = `M0 ${H} `;
+  evals.forEach((e, i) => { area += `L${x(i).toFixed(1)} ${y(e).toFixed(1)} `; });
+  area += `L${W} ${H} Z`;
+  const cx = x(an.ply).toFixed(1);
+  $('#grafico').innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">` +
+    `<rect width="${W}" height="${H}" class="g-pretas"/>` +
+    `<path d="${area}" class="g-brancas"/>` +
+    `<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" class="g-meio"/>` +
+    `<line x1="${cx}" x2="${cx}" y1="0" y2="${H}" class="g-atual"/></svg>`;
 }
 
 $('#grafico').addEventListener('click', (e) => {
-  const el = e.target.closest('[data-p]');
-  if (el) irPara(Number(el.dataset.p));
+  if (!an.res) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const frac = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  irPara(Math.round(frac * (an.res.evals.length - 1)));
 });
 
 function renderListaAnalise() {
@@ -840,6 +829,7 @@ function renderAnalise() {
   if (!res) {
     desenharTabuleiro({ fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', girado: an.girado });
     $('#barra').textContent = '';
+    barraAvaliacao(null);
     $('#status').textContent = 'cole um pgn ao lado e clique em analisar';
     return;
   }
@@ -852,7 +842,8 @@ function renderAnalise() {
     ultimo: m ? [m.uci.slice(0, 2), m.uci.slice(2, 4)] : [],
     melhor: mostrarMelhor ? [m.melhor_uci.slice(0, 2), m.melhor_uci.slice(2, 4)] : [],
   });
-  $('#barra').innerHTML = barraAvaliacao(res.evals[an.ply]);
+  barraCapturadas(fen);
+  barraAvaliacao(res.evals[an.ply], an.girado);
 
   let d;
   if (!m) {

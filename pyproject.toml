@@ -1,7 +1,7 @@
 [project]
 name = "chess-santos"
 version = "0.1.0"
-description = "Xadrez com estetica ASCII e analisador de partidas gratuito usando Stockfish no seu proprio PC."
+description = "Xadrez com tabuleiro classico e analisador de partidas gratuito usando Stockfish no seu proprio PC."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
