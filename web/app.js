@@ -72,8 +72,7 @@ function parseFen(fen) {
 
 const imgPeca = (p) => `/pecas/${p === p.toUpperCase() ? 'w' : 'b'}${p.toUpperCase()}.svg`;
 
-function desenharTabuleiro({ fen, girado = false, sel = null, alvos = new Set(), ultimo = [], melhor = [], xeque = null }) {
-  const pos = parseFen(fen);
+function desenharTabuleiro({ fen, pos = parseFen(fen), girado = false, sel = null, alvos = new Set(), ultimo = [], melhor = [], xeque = null }) {
   const files = girado ? [...FILES].reverse() : [...FILES];
   const ranks = girado ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1];
   let out = '';
@@ -87,6 +86,7 @@ function desenharTabuleiro({ fen, girado = false, sel = null, alvos = new Set(),
       if (ultimo.includes(sq)) cls.push('ultimo');
       if (melhor.includes(sq)) cls.push('melhor');
       if (xeque === sq) cls.push('xeque');
+      if (arraste && arraste.de === sq) cls.push('arrastando');
       let h = '';
       if (j === 0) h += `<span class="coord cr">${r}</span>`;
       if (i === 7) h += `<span class="coord cf">${f}</span>`;
@@ -97,10 +97,120 @@ function desenharTabuleiro({ fen, girado = false, sel = null, alvos = new Set(),
   $('#tabuleiro').innerHTML = out;
 }
 
-$('#tabuleiro').addEventListener('click', (e) => {
+/* ---------------------------------------------- clicar e arrastar pecas */
+
+let arraste = null; // { de, jaSel, moveu, x0, y0, fantasma, sobre }
+
+const casaEm = (x, y) => {
+  const el = document.elementFromPoint(x, y);
+  const sq = el && el.closest('#tabuleiro .sq');
+  return sq ? sq.dataset.sq : null;
+};
+
+function podeMover() {
+  const g = J();
+  return aba !== 'analisar' && g.estado && !fimDe(g) && !g.pensando && !g.enviando && minhaVez();
+}
+
+/* Rei solto (ou clicado) em cima da propria torre: vira o roque daquele lado, se for legal. */
+function lanceRoque(de, para) {
+  const est = J().estado;
+  if (!est || de[1] !== para[1]) return null;
+  const pos = parseFen(est.fen);
+  const k = pos[de], t = pos[para];
+  if (!k || !t || k.toLowerCase() !== 'k' || t.toLowerCase() !== 'r') return null;
+  if ((k === 'K') !== (t === 'R')) return null;
+  const uci = de + (para[0] > de[0] ? 'g' : 'c') + de[1];
+  return est.legais.some((m) => m.uci === uci) ? uci : null;
+}
+
+const ehDestino = (de, para) => !!lanceRoque(de, para) ||
+  J().estado.legais.some((m) => m.uci.slice(0, 2) === de && m.uci.slice(2, 4) === para);
+const temLances = (sq) => J().estado.legais.some((m) => m.uci.slice(0, 2) === sq);
+
+function moverFantasma(x, y) {
+  const f = arraste.fantasma;
+  f.style.transform = `translate(${x - f.offsetWidth / 2}px, ${y - f.offsetHeight / 2}px)`;
+  const sobre = casaEm(x, y);
+  if (sobre !== arraste.sobre) {
+    $$('#tabuleiro .sobre').forEach((el) => el.classList.remove('sobre'));
+    if (sobre) $(`#tabuleiro [data-sq="${sobre}"]`).classList.add('sobre');
+    arraste.sobre = sobre;
+  }
+}
+
+function fimArraste() {
+  if (!arraste) return;
+  arraste.fantasma.remove();
+  arraste = null;
+  document.body.classList.remove('arrastando-peca');
+}
+
+$('#tabuleiro').addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !podeMover()) return;
   const el = e.target.closest('.sq');
-  if (el && aba !== 'analisar') cliqueCasa(el.dataset.sq);
+  if (!el) return;
+  e.preventDefault();
+  const sq = el.dataset.sq;
+  const g = J();
+  // casa de destino da peca ja selecionada: e um lance por clique
+  if (g.sel && ehDestino(g.sel, sq)) return cliqueCasa(sq);
+  if (!temLances(sq)) return cliqueCasa(sq);
+
+  const img = el.querySelector('.peca');
+  const fantasma = img.cloneNode();
+  fantasma.className = 'peca-fantasma';
+  const lado = el.getBoundingClientRect().width;
+  fantasma.style.width = fantasma.style.height = `${lado}px`;
+  document.body.appendChild(fantasma);
+  document.body.classList.add('arrastando-peca');
+  arraste = { de: sq, jaSel: g.sel === sq, moveu: false, x0: e.clientX, y0: e.clientY, fantasma, sobre: null };
+  g.sel = sq;
+  g.promo = null;
+  $('#promocao').hidden = true;
+  renderJogo();
+  moverFantasma(e.clientX, e.clientY);
 });
+
+window.addEventListener('pointermove', (e) => {
+  if (!arraste) return;
+  if (Math.hypot(e.clientX - arraste.x0, e.clientY - arraste.y0) > 4) arraste.moveu = true;
+  moverFantasma(e.clientX, e.clientY);
+});
+
+window.addEventListener('pointerup', (e) => {
+  if (!arraste) return;
+  const { de, jaSel, moveu } = arraste;
+  const para = casaEm(e.clientX, e.clientY);
+  fimArraste();
+  const g = J();
+  if (para && para !== de && podeMover() && ehDestino(de, para)) return cliqueCasa(para);
+  // soltou fora, numa casa ilegal ou na propria casa: a peca volta.
+  // um clique simples numa peca ja selecionada tira a selecao.
+  if (para === de && jaSel && !moveu) g.sel = null;
+  renderJogo();
+});
+
+window.addEventListener('pointercancel', () => { if (arraste) { fimArraste(); renderJogo(); } });
+
+/* Mostra o lance na hora, antes de o servidor confirmar (roque, en passant e promocao inclusos). */
+function previaLance(fen, uci) {
+  const pos = parseFen(fen);
+  const de = uci.slice(0, 2), para = uci.slice(2, 4);
+  const p = pos[de];
+  if (!p) return null;
+  const branca = p === p.toUpperCase();
+  if (p.toLowerCase() === 'p' && de[0] !== para[0] && !pos[para]) delete pos[para[0] + de[1]];
+  if (p.toLowerCase() === 'k' && Math.abs(FILES.indexOf(de[0]) - FILES.indexOf(para[0])) === 2) {
+    const curto = para[0] === 'g';
+    const r = de[1];
+    pos[(curto ? 'f' : 'd') + r] = pos[(curto ? 'h' : 'a') + r];
+    delete pos[(curto ? 'h' : 'a') + r];
+  }
+  delete pos[de];
+  pos[para] = uci[4] ? (branca ? uci[4].toUpperCase() : uci[4]) : p;
+  return pos;
+}
 
 /* Material capturado, calculado a partir do FEN. */
 function capturadas(fen) {
@@ -232,6 +342,8 @@ function cliqueCasa(sq) {
   const est = g.estado;
   if (!est || fimDe(g) || g.pensando || g.enviando || !minhaVez()) return;
   if (g.sel) {
+    const roque = lanceRoque(g.sel, sq);
+    if (roque) return fazerLance(roque);
     const opcoes = est.legais.filter((m) => m.uci.slice(0, 2) === g.sel && m.uci.slice(2, 4) === sq);
     if (opcoes.length > 1) {
       g.promo = g.sel + sq;
@@ -258,6 +370,8 @@ async function fazerLance(uci) {
   g.sel = null;
   g.promo = null;
   $('#promocao').hidden = true;
+  const pos = g.estado && previaLance(g.estado.fen, uci);
+  if (pos) desenharTabuleiro({ fen: g.estado.fen, pos, girado: g.girado, ultimo: [uci.slice(0, 2), uci.slice(2, 4)] });
   if (g === jogoOnline) {
     g.enviando = true;
     try {

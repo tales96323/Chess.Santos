@@ -7,7 +7,7 @@ open source mais forte do mundo. Sem conta, sem anúncio, sem assinatura.
 ## O que tem
 
 - **[1] jogar**: contra o Stockfish (níveis 0 a 20), contra um amigo no mesmo PC ou **online**.
-  Mova clicando no tabuleiro ou digitando o lance (`e4`, `Nf3`, `O-O`, `e7e8q`).
+  Mova arrastando as peças, clicando no tabuleiro ou digitando o lance (`e4`, `Nf3`, `O-O`, `e7e8q`).
 - **[2] analisar**: cole um PGN (do Lichess, do Chess.com ou de uma partida jogada aqui) e o
   Stockfish avalia cada lance:
   - precisão de cada jogador (%) e perda média em centipawns
